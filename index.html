@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0a0a0a">
+<title>Tripmètre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111;
+    --accent: #e8ff00;
+    --accent2: #00e5ff;
+    --dim: #333;
+    --text: #f0f0f0;
+    --muted: #555;
+    --danger: #ff4444;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  /* STATUS BAR */
+  #status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--dim);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  #gps-indicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #gps-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--danger);
+    transition: background 0.3s;
+  }
+  #gps-dot.active { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  #gps-dot.searching { background: var(--accent2); animation: pulse 1s infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  #accuracy-display { color: var(--muted); }
+
+  /* MAIN CONTENT */
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 0 20px 20px;
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  /* TRIP BLOCK */
+  .trip-block {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border: 1px solid var(--dim);
+    border-radius: 4px;
+    padding: 16px 20px 12px;
+    position: relative;
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .trip-block::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+  }
+
+  .trip-block.trip-a::before { background: var(--accent); }
+  .trip-block.trip-b::before { background: var(--accent2); }
+
+  .trip-label {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .trip-distance {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(52px, 14vw, 80px);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    transition: color 0.1s;
+  }
+
+  .trip-a .trip-distance { color: var(--accent); }
+  .trip-b .trip-distance { color: var(--accent2); }
+
+  .trip-unit {
+    font-size: 16px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-left: 4px;
+  }
+
+  .reset-btn {
+    margin-top: 12px;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 3px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.1s, transform 0.1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .reset-btn:active {
+    opacity: 0.7;
+    transform: scale(0.98);
+  }
+
+  .trip-a .reset-btn {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .trip-b .reset-btn {
+    background: transparent;
+    color: var(--accent2);
+    border: 1px solid var(--accent2);
+  }
+
+  /* SPEED FOOTER */
+  #speed-footer {
+    flex-shrink: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 0 4px;
+    border-top: 1px solid var(--dim);
+  }
+
+  #speed-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 36px;
+    color: var(--text);
+  }
+
+  #speed-unit {
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  /* FLASH on reset */
+  @keyframes flash {
+    0% { opacity: 0.3; }
+    100% { opacity: 1; }
+  }
+  .flashing { animation: flash 0.2s ease-out; }
+
+  /* PERMISSION OVERLAY */
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 40px;
+    z-index: 100;
+    text-align: center;
+  }
+
+  #overlay.hidden { display: none; }
+
+  #overlay h2 {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  #overlay p {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+    max-width: 280px;
+  }
+
+  #start-btn {
+    padding: 16px 40px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 3px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="overlay">
+  <h2>Tripmètre GPS</h2>
+  <p>Autorise la localisation pour mesurer les distances entre les indications du roadbook.</p>
+  <button id="start-btn" onclick="startGPS()">Démarrer</button>
+</div>
+
+<div id="status-bar">
+  <div id="gps-indicator">
+    <div id="gps-dot"></div>
+    <span id="gps-label">GPS</span>
+  </div>
+  <span id="accuracy-display">—</span>
+</div>
+
+<div id="main">
+  <div class="trip-block trip-a">
+    <div class="trip-label">Parcours A</div>
+    <div>
+      <span class="trip-distance" id="dist-a">0.000</span><span class="trip-unit">km</span>
+    </div>
+    <button class="reset-btn" onclick="resetA()">↺ Reset A</button>
+  </div>
+
+  <div class="trip-block trip-b">
+    <div class="trip-label">Parcours B</div>
+    <div>
+      <span class="trip-distance" id="dist-b">0.000</span><span class="trip-unit">km</span>
+    </div>
+    <button class="reset-btn" onclick="resetB()">↺ Reset B</button>
+  </div>
+</div>
+
+<div id="speed-footer">
+  <span id="speed-value">0</span>
+  <span id="speed-unit">km/h</span>
+</div>
+
+<script>
+  let watchId = null;
+  let lastPos = null;
+  let distA = 0, distB = 0;
+
+  function haversine(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const φ1 = lat1 * Math.PI / 180, φ2 = lat2 * Math.PI / 180;
+    const Δφ = (lat2 - lat1) * Math.PI / 180;
+    const Δλ = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(Δφ/2)**2 + Math.cos(φ1)*Math.cos(φ2)*Math.sin(Δλ/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+
+  function startGPS() {
+    document.getElementById('overlay').classList.add('hidden');
+    const dot = document.getElementById('gps-dot');
+    const label = document.getElementById('gps-label');
+    const acc = document.getElementById('accuracy-display');
+    dot.className = 'searching';
+    label.textContent = 'Recherche...';
+
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        dot.className = 'active';
+        label.textContent = 'GPS';
+        acc.textContent = '±' + Math.round(pos.coords.accuracy) + 'm';
+
+        const spd = pos.coords.speed;
+        document.getElementById('speed-value').textContent =
+          spd != null ? Math.round(spd * 3.6) : '—';
+
+        if (lastPos && pos.coords.accuracy < 30) {
+          const d = haversine(
+            lastPos.latitude, lastPos.longitude,
+            pos.coords.latitude, pos.coords.longitude
+          );
+          // Filtre bruit : ignore si déplacement < 2m ou > 200m (téléportation GPS)
+          if (d >= 2 && d < 200) {
+            distA += d;
+            distB += d;
+            document.getElementById('dist-a').textContent = (distA/1000).toFixed(3);
+            document.getElementById('dist-b').textContent = (distB/1000).toFixed(3);
+          }
+        }
+        lastPos = pos.coords;
+      },
+      (err) => {
+        dot.className = '';
+        dot.style.background = 'var(--danger)';
+        label.textContent = 'Erreur GPS';
+        acc.textContent = err.message;
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+    );
+  }
+
+  function flash(id) {
+    const el = document.getElementById(id);
+    el.classList.remove('flashing');
+    void el.offsetWidth;
+    el.classList.add('flashing');
+  }
+
+  function resetA() {
+    distA = 0;
+    document.getElementById('dist-a').textContent = '0.000';
+    flash('dist-a');
+  }
+
+  function resetB() {
+    distB = 0;
+    document.getElementById('dist-b').textContent = '0.000';
+    flash('dist-b');
+  }
+</script>
+</body>
+</html>
